@@ -15,6 +15,7 @@
 package workflow
 
 import (
+	"fmt"
 	"iter"
 
 	"google.golang.org/adk/agent"
@@ -48,4 +49,27 @@ func (n *JoinNode) Run(ctx agent.InvocationContext, input any) iter.Seq2[*sessio
 		event.Output = input
 		yield(event, nil)
 	}
+}
+
+// ValidateInput overrides BaseNode.ValidateInput. Instead of validating the
+// aggregated map as a single value, it validates each predecessor's output
+// individually against the node's InputSchema.
+func (n *JoinNode) ValidateInput(input any) (any, error) {
+	schema := n.InputSchema()
+	if schema == nil {
+		return input, nil
+	}
+	if m, ok := input.(map[string]any); ok {
+		out := make(map[string]any, len(m))
+		for predName, v := range m {
+			validated, err := defaultValidateInput(v, schema)
+			if err != nil {
+				return nil, fmt.Errorf("predecessor %q: %w", predName, err)
+			}
+			out[predName] = validated
+		}
+		return out, nil
+	}
+	// Fallback — 1-predecessor case or unexpected shape — fall back to default.
+	return n.BaseNode.ValidateInput(input)
 }
