@@ -342,8 +342,8 @@ func TestAgentNode_WorkflowIntegration(t *testing.T) {
 			}
 
 			// Connect to a function node.
-			functionNode := NewFunctionNode[Output, int]("plus_one", func(ctx agent.InvocationContext, in Output) (int, error) {
-				return in.Result + 1, nil
+			functionNode := NewFunctionNode[map[string]any, int]("plus_one", func(ctx agent.InvocationContext, in map[string]any) (int, error) {
+				return int(in["result"].(int)) + 1, nil
 			}, NodeConfig{})
 
 			mockCtx := newMockCtx(t)

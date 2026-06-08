@@ -22,7 +22,6 @@ import (
 	"google.golang.org/genai"
 
 	"google.golang.org/adk/agent"
-	"google.golang.org/adk/internal/typeutil"
 	"google.golang.org/adk/session"
 )
 
@@ -70,12 +69,7 @@ func newFunctionNodeWithResolvedSchemas[IN, OUT any](name string, fn func(ctx ag
 		} else {
 			typedInput, ok := input.(IN)
 			if !ok {
-				// Fallback to the json-like input types that cannot be converted by the standard type assertion.
-				// E.g. tool nodes return map[string]any as input and user may define a struct as the target type.
-				typedInput, err = typeutil.ConvertToWithJSONSchema[any, IN](input, inputSchema)
-				if err != nil {
-					return nil, fmt.Errorf("new function node: invalid input type, expected %T: %w", new(IN), err)
-				}
+				return nil, fmt.Errorf("new function node: invalid input type, expected %T, got %T", new(IN), input)
 			}
 			output, err = fn(ctx, typedInput)
 		}

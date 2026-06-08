@@ -17,6 +17,7 @@ package workflow
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -233,7 +234,11 @@ func TestToolNode_Run(t *testing.T) {
 			}
 
 			mockCtx := newMockCtx(t)
-			events := node.Run(mockCtx, tc.nodeInput)
+			validatedInput, err := node.ValidateInput(tc.nodeInput)
+			if err != nil {
+				t.Fatalf("ValidateInput failed: %v", err)
+			}
+			events := node.Run(mockCtx, validatedInput)
 
 			var got string
 			count := 0
@@ -313,8 +318,18 @@ func TestToolNode_WorkflowIntegration(t *testing.T) {
 			}
 
 			// Connect to a function node.
-			functionNode := NewFunctionNode[Output, int]("plus_one", func(ctx agent.InvocationContext, in Output) (int, error) {
-				return in.Result + 1, nil
+			functionNode := NewFunctionNode[map[string]any, int]("plus_one", func(ctx agent.InvocationContext, in map[string]any) (int, error) {
+				resultVal := in["result"]
+				var result int
+				switch v := resultVal.(type) {
+				case float64:
+					result = int(v)
+				case int:
+					result = v
+				default:
+					return 0, fmt.Errorf("unexpected type: %T", resultVal)
+				}
+				return result + 1, nil
 			}, defaultNodeConfig)
 
 			mockCtx := newMockCtx(t)
